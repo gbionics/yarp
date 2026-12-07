@@ -157,10 +157,13 @@ bool RerunLogger::updateModule()
 
         yarp::os::Stamp envelope;
         bool env_ok = m_port.getEnvelope(envelope);
-        if (env_ok)
-            {m_rec->set_time_seconds("time", envelope.getTime());}
-        else
-            {m_rec->set_time_seconds("time", yarp::os::Time::now());}
+        const double time_secs = env_ok ? envelope.getTime() : yarp::os::Time::now();
+#if RERUN_VERSION_GE(0, 45, 0)
+        // set_time_seconds was deprecated in rerun 0.23 and removed in rerun 0.45
+        m_rec->set_time_timestamp_secs_since_epoch("time", time_secs);
+#else
+        m_rec->set_time_seconds("time", time_secs);
+#endif
 
         if (m_datatype == "SensorStreamingData")
         {
@@ -213,7 +216,13 @@ bool  RerunLogger::process_RGBImage (const Bottle* pbot)
         m_rec->log("camera", rerun::Image(
             img.getRawImage(),
             rerun::WidthHeight(img.width(), img.height()),
+#if RERUN_VERSION_GE(0, 45, 0)
+            // rerun::datatypes was renamed to rerun::encodings in rerun 0.37,
+            // and the deprecated alias was removed in rerun 0.45
+            rerun::ColorModel::RGB
+#else
             rerun::datatypes::ColorModel::RGB
+#endif
         ));
         return true;
     }
